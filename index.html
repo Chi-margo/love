@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Наша love story</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@300;400&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{background:linear-gradient(135deg,#fff7f941 0%,#fde9ef63 45%,#fffafb59 100%);font-family:'Montserrat',sans-serif;color:#f6f6f6;user-select:none;-webkit-user-select:none}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:50}
+.scene{position:fixed;inset:0;display:flex;align-items:center;z-index:3;pointer-events:none}
+.left{flex:1;padding:0 4vw 0 8vw;position:relative;height:60vh;display:flex;align-items:center}
+.left>div{position:absolute;transition:opacity 1.6s ease,transform 1.6s ease}
+.title{font-family:'Marck Script',cursive;font-size:clamp(34px,5vw,76px);line-height:1.15}
+.qrbox{opacity:0;transform:scale(.92);text-align:center}
+.qrbox img{width:min(260px,40vw);background:#fff;padding:12px;border-radius:12px;box-shadow:0 10px 30px rgba(122,22,49,.18)}
+.qrbox p{margin-top:14px;font-weight:300;letter-spacing:.08em}
+.done .title{opacity:0;transform:translateY(-10px)}
+.done .qrbox{opacity:1;transform:none}
+.right{flex:1;height:100%}
+#table{position:fixed;inset:-90px;z-index:0;will-change:transform;
+ background:
+  repeating-linear-gradient(0deg,transparent 0 158px,rgba(70,40,15,.45) 158px 160px),
+  repeating-linear-gradient(90deg,rgba(110,68,30,.10) 0 1px,transparent 1px 5px,rgba(255,235,200,.10) 5px 7px,transparent 7px 13px),
+  repeating-linear-gradient(0deg,rgba(255,225,180,.18) 0 160px,rgba(120,70,30,.12) 160px 320px,rgba(255,240,210,.10) 320px 480px),
+  linear-gradient(180deg,#d9b88c,#c99f6e)}
+#veil{position:fixed;inset:0;z-index:2;pointer-events:none;background:linear-gradient(90deg,rgba(255, 244, 247, 0.342) 0%,rgba(255, 244, 247, 0.195) 38%,rgba(255,244,247,0) 70%)}
+#cam{position:fixed;inset:-90px;z-index:1;pointer-events:none;will-change:transform}
+#stack{position:absolute;left:calc(75% + 90px);top:calc(50% + 90px);width:0;height:0}
+.photo{position:absolute;width:min(270px,36vw);padding:10px 10px 38px;background:#fff;box-shadow:0 8px 22px rgba(90,20,40,.22);touch-action:none;pointer-events:none;cursor:grab;will-change:transform}
+.photo.ready{pointer-events:auto}
+.photo.drag{cursor:grabbing;box-shadow:0 18px 40px rgba(90,20,40,.3)}
+.photo img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
+#hint{position:fixed;z-index:4;left:75%;bottom:6vh;transform:translateX(-50%);opacity:0;pointer-events:none;transition:opacity 2.8s ease;background:rgba(255,255,255,.35);color:#7a1631;padding:8px 20px;border-radius:30px;font-size:13px;font-weight:300;letter-spacing:.06em;white-space:nowrap}
+#hint.show{opacity:.55}
+#start{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;gap:22px;align-items:center;justify-content:center;background:linear-gradient(135deg,#fff7f9,#fde9ef);transition:opacity 1s}
+#start button{font:400 18px 'Montserrat',sans-serif;color:#7a1631;background:#fff;border:1px solid #7a1631;padding:14px 34px;border-radius:40px;cursor:pointer;letter-spacing:.1em}
+#start button:hover{background:#7a1631;color:#fff}
+#start h2{font-family:'Marck Script',cursive;font-weight:400;font-size:44px;color:#c2185b}
+@media (max-width:760px){
+ .scene{flex-direction:column}
+ .left{flex:none;height:30vh;padding:0 8vw;width:100%}
+ .right{flex:1;width:100%}
+ .photo{width:44vw}
+ #stack{left:calc(50% + 90px);top:calc(68% + 90px)}
+ #hint{left:50%}
+ #veil{background:linear-gradient(180deg,rgba(255,244,247,.93) 0%,rgba(255,244,247,.8) 30%,rgba(255,244,247,0) 55%)}
+}
+</style>
+</head>
+<body>
+
+<div id="start">
+  <h2>Для тебя ♥</h2>
+  <button id="go">Открыть</button>
+</div>
+
+<div id="table"></div>
+<div id="veil"></div>
+<div id="cam"><div id="stack"></div></div>
+<div id="hint">Фотографии можно перетаскивать</div>
+<div class="scene" id="scene">
+  <div class="left">
+    <div class="title">наша любовь<br>длится уже год</div>
+    <div class="qrbox"><img id="qr" alt="QR"><p id="qrtext"></p></div>
+  </div>
+  <div class="right"></div>
+</div>
+<canvas id="fx"></canvas>
+<audio id="music" loop></audio>
+
+<script>
+/* ============ НАСТРОЙКИ — МЕНЯТЬ ЗДЕСЬ ============ */
+const PHOTOS = [            // пути к фотографиям (кладёшь в папку photos/)
+  "photos/1.jpg","photos/2.jpg","photos/3.jpg","photos/4.jpg","photos/5.jpg",
+  "photos/6.jpg","photos/7.jpg","photos/8.jpg","photos/9.jpg","photos/10.jpg"
+];
+const TABLE_IMG = "table.jpg"; // фото стола (если файла нет, будет нарисованное дерево)
+const MUSIC   = "music.mp3";   // музыка (положи файл рядом с index.html)
+const QR_IMG  = "qr.png";      // картинка QR-кода
+const QR_TEXT = "наведи камеру ♥"; // подпись под QR
+const FALL_DELAY = 1100;       // пауза между фото, мс
+/* ================================================== */
+
+const $ = s => document.querySelector(s);
+const stack = $('#stack'), cam = $('#cam');
+const ti = new Image();
+ti.onload = () => { const t = $('#table'); t.style.background = `url("${TABLE_IMG}") center/cover no-repeat`; };
+ti.src = TABLE_IMG;
+$('#qr').src = QR_IMG; $('#qrtext').textContent = QR_TEXT;
+$('#music').src = MUSIC;
+
+// заглушка, если фото ещё не добавлено
+const ph = n => 'data:image/svg+xml,' + encodeURIComponent(
+ `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="400" height="500" fill="#f8d3dd"/><text x="200" y="270" font-size="120" fill="#fff" text-anchor="middle" font-family="sans-serif">${n}</text></svg>`);
+
+const rnd = (a,b)=>a+Math.random()*(b-a);
+let z = 1, hinted = false;
+
+function drop(i){
+  const el = document.createElement('div');
+  el.className = 'photo';
+  const img = new Image(); img.src = PHOTOS[i];
+  img.onerror = () => { img.onerror=null; img.src = ph(i+1); };
+  el.appendChild(img); stack.appendChild(el);
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const s = { x: rnd(-40,40) - w/2, y: rnd(-40,40) - h/2, r: rnd(-14,14) };
+  el._s = s; el.style.zIndex = z++;
+  const tf = (x,y,r) => `translate(${x}px,${y}px) rotate(${r}deg)`;
+  const anim = el.animate([
+    { transform: tf(s.x + rnd(-80,80), -innerHeight, s.r + rnd(-60,60)) },
+    { transform: tf(s.x, s.y, s.r) }
+  ], { duration: 1900, easing: 'cubic-bezier(.2,.7,.25,1)', fill: 'forwards' });
+  anim.onfinish = () => { el.style.transform = tf(s.x,s.y,s.r); anim.cancel(); el.classList.add('ready'); };
+  
+  makeDraggable(el, tf);
+}
+
+function makeDraggable(el, tf){
+  let sx, sy, ox, oy;
+  el.addEventListener('pointerdown', e => {
+    el.setPointerCapture(e.pointerId); el.classList.add('drag');
+    el.style.zIndex = z++; $('#hint').classList.remove('show'); hinted = true; sx = e.clientX; sy = e.clientY; ox = el._s.x; oy = el._s.y;
+  });
+  el.addEventListener('pointermove', e => {
+    if(!el.classList.contains('drag')) return;
+    el._s.x = ox + e.clientX - sx; el._s.y = oy + e.clientY - sy;
+    el.style.transform = tf(el._s.x, el._s.y, el._s.r);
+    // не даём фото уйти за экран
+    const b = el.getBoundingClientRect();
+    let dx = 0, dy = 0;
+    if(b.left < 0) dx = -b.left;
+    if(b.right + dx > innerWidth) dx = innerWidth - b.right;
+    if(b.bottom + dy > innerHeight) dy = innerHeight - b.bottom;
+    if(b.top + dy < 0) dy = -b.top;
+    if(dx || dy){ el._s.x += dx; el._s.y += dy; el.style.transform = tf(el._s.x, el._s.y, el._s.r); }
+  });
+  const up = () => el.classList.remove('drag');
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
+
+function run(){
+  PHOTOS.forEach((_, i) => setTimeout(() => {
+    drop(i);
+    if(i === PHOTOS.length - 1){
+      setTimeout(() => { if(!hinted){ $('#hint').classList.add('show'); setTimeout(() => $('#hint').classList.remove('show'), 7000); } }, 2300);
+      setTimeout(() => $('#scene').classList.add('done'), 3200);
+    }
+  }, 600 + i * FALL_DELAY));
+}
+
+$('#go').onclick = () => {
+  const a = $('#music'); a.volume = .6; a.play().catch(()=>{});
+  $('#start').style.opacity = 0; setTimeout(() => $('#start').remove(), 1000);
+  run();
+};
+
+/* ===== параллакс от мыши (текст не двигается) ===== */
+let tx=0, ty=0, cx=0, cy=0;
+addEventListener('pointermove', e => {
+  if(e.pointerType === 'touch') return;
+  tx = e.clientX/innerWidth*2 - 1; ty = e.clientY/innerHeight*2 - 1;
+});
+/* ===== белые резкие частицы ===== */
+const cv = $('#fx'), g = cv.getContext('2d');
+function size(){ cv.width = innerWidth; cv.height = innerHeight; }
+addEventListener('resize', size); size();
+const P = Array.from({length: 22}, () => ({
+  x: rnd(0,1), y: rnd(0,1), s: rnd(2,4.5), v: rnd(.15,.45), d: rnd(.3,1.6), ph: rnd(0,6.28), a: rnd(.6,1)
+}));
+let t = 0;
+(function loop(){
+  t += .01; cx += (tx-cx)*.06; cy += (ty-cy)*.06;
+  const m = `translate(${-cx*28}px,${-cy*20}px)`; cam.style.transform = m; $('#table').style.transform = m;
+  g.clearRect(0,0,cv.width,cv.height);
+  g.shadowColor = 'rgba(200,80,110,.55)'; g.shadowBlur = 4;
+  for(const p of P){
+    p.y += p.v/innerHeight*1.2; if(p.y > 1.03){ p.y = -.03; p.x = rnd(0,1); }
+    const X = p.x*cv.width + Math.sin(t+p.ph)*14 - cx*40*p.d;
+    const Y = p.y*cv.height - cy*28*p.d;
+    g.globalAlpha = p.a; g.fillStyle = '#fff';
+    g.save(); g.translate(X,Y); g.rotate(Math.PI/4 + t*p.d*.5);
+    g.fillRect(-p.s/2,-p.s/2,p.s,p.s); g.restore();
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
